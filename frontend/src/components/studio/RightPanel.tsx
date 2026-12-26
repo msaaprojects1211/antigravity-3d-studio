@@ -94,7 +94,7 @@ export function RightPanel({
   };
 
   return (
-    <aside className="w-[320px] shrink-0 glass-panel border-l flex flex-col h-full min-h-0">
+    <aside className="w-[270px] xl:w-[320px] shrink-0 glass-panel border-l flex flex-col h-full min-h-0">
       {/* Segmented Header */}
       <div className="p-2.5 border-b border-white/[0.07]">
         <div className="grid grid-cols-3 p-0.5 rounded-lg bg-black/40 border border-white/[0.07]">

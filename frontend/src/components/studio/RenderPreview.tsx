@@ -137,12 +137,12 @@ export function RenderQueueDrawer({
 }: RenderQueueDrawerProps) {
   return (
     <div className="h-[138px] shrink-0 border-t border-white/[0.08] glass-panel flex flex-col">
-      <div className="h-7 px-3 border-b border-white/[0.06] flex items-center justify-between text-[10.5px]">
-        <div className="flex items-center gap-2 font-semibold uppercase tracking-wider text-slate-400">
+      <div className="h-7 px-3 border-b border-white/[0.06] flex items-center justify-between gap-2 text-[10.5px] whitespace-nowrap overflow-hidden">
+        <div className="flex items-center gap-2 font-semibold uppercase tracking-wider text-slate-400 shrink-0">
           <span>Render Queue</span>
           <span className="font-mono text-slate-500">({jobs.length})</span>
         </div>
-        <span className="text-slate-500 font-mono">Auto-download enabled</span>
+        <span className="text-slate-500 font-mono truncate hidden sm:inline">Auto-download enabled</span>
       </div>
 
       <div className="flex-1 overflow-x-auto overflow-y-hidden p-2 flex items-center gap-2">

@@ -222,21 +222,23 @@ function ArchitecturalShowcase({
           metalness: 0.65,
         };
 
+  const matKey = `${shading}-${pbrMaps.map?.uuid || "none"}`;
+
   return (
     <group ref={groupRef} position={[0, 0, 0]}>
       {/* Plinth */}
       <RoundedBox args={[5.8, 0.24, 4.4]} radius={0.04} smoothness={2} position={[0, 0.12, 0]} castShadow receiveShadow>
-        <meshStandardMaterial {...mainMatProps} />
+        <meshStandardMaterial key={matKey} {...mainMatProps} />
       </RoundedBox>
 
       {/* Main brutalist monolithic wall */}
       <RoundedBox args={[2.5, 2.3, 1.9]} radius={0.03} smoothness={2} position={[-1.1, 1.38, -0.4]} castShadow receiveShadow>
-        <meshStandardMaterial {...mainMatProps} />
+        <meshStandardMaterial key={matKey} {...mainMatProps} />
       </RoundedBox>
 
       {/* Cantilevered upper slab */}
       <RoundedBox args={[4.8, 0.26, 2.8]} radius={0.03} smoothness={2} position={[0.25, 2.55, 0.1]} castShadow receiveShadow>
-        <meshStandardMaterial {...mainMatProps} />
+        <meshStandardMaterial key={matKey} {...mainMatProps} />
       </RoundedBox>
 
       {/* Structural steel column */}
@@ -253,13 +255,13 @@ function ArchitecturalShowcase({
       {/* Curtain wall glass pavilion */}
       <mesh position={[1.1, 1.34, 0.05]} castShadow>
         <boxGeometry args={[2.1, 2.16, 1.75]} />
-        <meshStandardMaterial {...glassProps} />
+        <meshStandardMaterial key={`glass-${shading}`} {...glassProps} />
       </mesh>
 
       {/* Sculptural hero torus / material test sphere */}
       <mesh position={[1.1, 0.92, 0.05]} castShadow receiveShadow>
         <sphereGeometry args={[0.62, 64, 64]} />
-        <meshStandardMaterial {...mainMatProps} />
+        <meshStandardMaterial key={matKey} {...mainMatProps} />
       </mesh>
 
       {/* Subtle architectural light accent strip */}
@@ -282,10 +284,10 @@ function LightingRig({ preset }: { preset: LightingPreset }) {
     LightingPreset,
     { bg: string; ambient: number; keyColor: string; keyPos: [number, number, number]; keyInt: number; rimColor: string }
   > = {
-    studio: { bg: "#080A0F", ambient: 0.45, keyColor: "#F8FAFC", keyPos: [6, 8, 5], keyInt: 2.2, rimColor: "#4DA3FF" },
-    golden: { bg: "#100D0B", ambient: 0.35, keyColor: "#FFBE76", keyPos: [9, 3.5, 4], keyInt: 2.8, rimColor: "#70A1FF" },
-    overcast: { bg: "#0E1218", ambient: 0.78, keyColor: "#E2E8F0", keyPos: [4, 10, 4], keyInt: 1.4, rimColor: "#94A3B8" },
-    night: { bg: "#04060A", ambient: 0.16, keyColor: "#7CC0FF", keyPos: [5, 7, 5], keyInt: 1.6, rimColor: "#2DD4BF" },
+    studio: { bg: "#080A0F", ambient: 0.28, keyColor: "#F8FAFC", keyPos: [6, 8, 5], keyInt: 1.45, rimColor: "#4DA3FF" },
+    golden: { bg: "#100D0B", ambient: 0.22, keyColor: "#FFBE76", keyPos: [9, 3.5, 4], keyInt: 1.85, rimColor: "#70A1FF" },
+    overcast: { bg: "#0E1218", ambient: 0.52, keyColor: "#E2E8F0", keyPos: [4, 10, 4], keyInt: 0.95, rimColor: "#94A3B8" },
+    night: { bg: "#04060A", ambient: 0.12, keyColor: "#7CC0FF", keyPos: [5, 7, 5], keyInt: 1.15, rimColor: "#2DD4BF" },
   };
   const cfg = configs[preset];
   return (
@@ -367,15 +369,15 @@ export function Viewport3D({
       />
 
       {/* Top Floating Viewport Toolbar */}
-      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-20 pointer-events-none">
-        <div className="flex items-center gap-1 p-1 rounded-xl glass-panel border pointer-events-auto">
+      <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-20 pointer-events-none">
+        <div className="flex items-center gap-0.5 p-1 rounded-xl glass-panel border pointer-events-auto">
           {(["pbr", "solid", "clay", "wireframe"] as ViewportShading[]).map((mode) => (
             <button
               key={mode}
               type="button"
               onClick={() => onChangeShading(mode)}
               className={cn(
-                "px-2.5 py-1 rounded-lg text-[10.5px] font-medium uppercase tracking-wide transition-colors cursor-pointer",
+                "px-2 py-1 rounded-lg text-[10px] font-medium uppercase tracking-wide transition-colors cursor-pointer whitespace-nowrap",
                 shading === mode
                   ? "bg-[#4DA3FF]/20 text-[#7CC0FF] border border-[#4DA3FF]/35"
                   : "text-slate-400 hover:text-white border border-transparent"
@@ -386,16 +388,16 @@ export function Viewport3D({
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 pointer-events-auto">
-          <div className="flex items-center gap-1 p-1 rounded-xl glass-panel border">
-            <Sun className="w-3.5 h-3.5 text-slate-400 ml-1.5 mr-0.5" />
+        <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+          <div className="flex items-center gap-0.5 p-1 rounded-xl glass-panel border">
+            <Sun className="w-3 h-3 text-slate-400 ml-1 mr-0.5 shrink-0" />
             {(["studio", "golden", "overcast", "night"] as LightingPreset[]).map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => onChangeLighting(p)}
                 className={cn(
-                  "px-2 py-1 rounded-lg text-[10px] font-medium capitalize transition-colors cursor-pointer",
+                  "px-1.5 py-1 rounded-lg text-[10px] font-medium capitalize transition-colors cursor-pointer whitespace-nowrap",
                   lighting === p ? "bg-white/[0.12] text-white" : "text-slate-400 hover:text-slate-200"
                 )}
               >
@@ -474,12 +476,12 @@ export function Viewport3D({
       </Canvas>
 
       {/* Bottom Floating HUD: Active Scene + Texture Tiling */}
-      <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 z-20 pointer-events-none">
-        <div className="px-3 py-1.5 rounded-xl glass-panel border flex items-center gap-2.5 text-[11px] font-mono pointer-events-auto">
-          <Box className="w-3.5 h-3.5 text-[#4DA3FF]" />
-          <span className="text-slate-200">{modelUrl ? modelName : "Pavilion_Showcase (Demo)"}</span>
-          <span className="text-slate-500">•</span>
-          <span className="text-slate-400">Orbit / Scroll Zoom</span>
+      <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2 z-20 pointer-events-none">
+        <div className="px-2.5 py-1.5 rounded-xl glass-panel border flex items-center gap-2 text-[10.5px] font-mono pointer-events-auto whitespace-nowrap">
+          <Box className="w-3.5 h-3.5 text-[#4DA3FF] shrink-0" />
+          <span className="text-slate-200 truncate max-w-[160px]">{modelUrl ? modelName : "Pavilion_Showcase"}</span>
+          <span className="text-slate-500 hidden xl:inline">•</span>
+          <span className="text-slate-400 hidden xl:inline">Orbit / Scroll Zoom</span>
         </div>
 
         {activeTexture && (

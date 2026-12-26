@@ -500,13 +500,13 @@ export default function StudioWorkspacePage() {
         {/* Center Canvas + Render Queue */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {/* Center Mode Switch Strip */}
-          <div className="h-9 shrink-0 px-3 border-b border-white/[0.07] bg-black/30 flex items-center justify-between">
-            <div className="flex items-center gap-1">
+          <div className="h-9 shrink-0 px-2.5 border-b border-white/[0.07] bg-black/30 flex items-center justify-between gap-2 whitespace-nowrap overflow-hidden">
+            <div className="flex items-center gap-1 min-w-0">
               <button
                 type="button"
                 onClick={() => setCenterMode("viewport")}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                  "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer shrink-0",
                   centerMode === "viewport"
                     ? "bg-white/[0.1] text-white"
                     : "text-slate-400 hover:text-slate-200"
@@ -519,14 +519,14 @@ export default function StudioWorkspacePage() {
                 type="button"
                 onClick={() => setCenterMode("render")}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                  "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer shrink-0",
                   centerMode === "render"
                     ? "bg-white/[0.1] text-white"
                     : "text-slate-400 hover:text-slate-200"
                 )}
               >
                 <ImageIcon className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                Live Render Preview
+                Render Preview
                 {renderingCount > 0 && (
                   <span className="ml-1 px-1.5 py-0.2 rounded-full bg-[#2DD4BF]/20 text-[#5EEAD4] font-mono text-[9.5px]">
                     {renderingCount}
@@ -534,7 +534,7 @@ export default function StudioWorkspacePage() {
                 )}
               </button>
             </div>
-            <div className="text-[10.5px] font-mono text-slate-500 hidden md:block">
+            <div className="text-[10px] font-mono text-slate-500 hidden xl:block shrink-0">
               {settings.width}×{settings.height} • {settings.engine.toUpperCase()} • {settings.samples} SPP
             </div>
           </div>
