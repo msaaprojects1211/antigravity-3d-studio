@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg-obsidian: #07080b;
+  --bg-panel: #0d1016;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-obsidian);
+  color: #eef2f8;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Futuristic Antigravity subtle backdrop glow */
+.studio-bg {
+  background-color: #07080b;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 50% -10%, rgba(77, 163, 255, 0.11), transparent 65%),
+    radial-gradient(ellipse 40% 35% at 92% 90%, rgba(45, 212, 191, 0.07), transparent 60%);
+}
+
+.glass-panel {
+  background: rgba(13, 16, 22, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.viewport-grid-bg {
+  background-color: #080a0f;
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(77, 163, 255, 0.09), transparent 55%),
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* Minimal custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+input[type="range"] {
+  accent-color: #4da3ff;
+}
