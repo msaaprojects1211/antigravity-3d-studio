@@ -11,6 +11,12 @@ import { PBRStudioModal } from "@/components/studio/PBRStudioModal";
 import { ColabBridgeModal } from "@/components/studio/ColabBridgeModal";
 import { useStudioSocket } from "@/hooks/useStudioSocket";
 import { studioApi } from "@/lib/api";
+import {
+  generateBrowserPbrFromForm,
+  generateBrowserProceduralTexture,
+  getStandaloneStarterProjects,
+  runBrowserAssistant,
+} from "@/lib/standalone";
 import type {
   AssetItem,
   AssistantResponse,
@@ -105,7 +111,41 @@ export default function StudioWorkspacePage() {
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
   }, []);
 
+  const loadStandaloneDefaults = useCallback(() => {
+    setProjects((prev) => {
+      if (prev.length > 0) return prev;
+      const starters = getStandaloneStarterProjects();
+      setActiveProject((cur) => cur || starters[0]);
+      return starters;
+    });
+    setTextures((prev) => {
+      if (prev.length > 0 || typeof document === "undefined") return prev;
+      return [
+        generateBrowserProceduralTexture("concrete", "Board-Formed Concrete"),
+        generateBrowserProceduralTexture("oak", "Warm Architectural Oak"),
+        generateBrowserProceduralTexture("travertine", "Honed Roman Travertine"),
+        generateBrowserProceduralTexture("brushed_metal", "Anodized Dark Aluminum"),
+      ];
+    });
+  }, []);
+
+  const shouldTryBackend = () => {
+    if (typeof window === "undefined") return false;
+    const isHttpsPage = window.location.protocol === "https:";
+    const target = (window.localStorage.getItem("antigravity_3d_api_base") || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").trim();
+    // Avoid mixed-content errors when hosted on HTTPS GitHub Pages without an HTTPS tunnel set
+    if (isHttpsPage && target.startsWith("http://")) {
+      return false;
+    }
+    return true;
+  };
+
   const refreshAll = useCallback(async () => {
+    if (!shouldTryBackend()) {
+      setBackendOnline(false);
+      loadStandaloneDefaults();
+      return;
+    }
     try {
       await studioApi.health();
       setBackendOnline(true);
@@ -128,12 +168,15 @@ export default function StudioWorkspacePage() {
       }
     } catch {
       setBackendOnline(false);
+      loadStandaloneDefaults();
     }
-  }, [activeProject]);
+  }, [activeProject, loadStandaloneDefaults]);
 
   useEffect(() => {
+    loadStandaloneDefaults();
     refreshAll();
     const interval = setInterval(async () => {
+      if (!shouldTryBackend()) return;
       try {
         const hw = await studioApi.hardwareOverview();
         setColabTelemetry(hw.colab);
@@ -141,7 +184,7 @@ export default function StudioWorkspacePage() {
       } catch {
         setBackendOnline(false);
       }
-    }, 6000);
+    }, 10000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -253,7 +296,47 @@ export default function StudioWorkspacePage() {
 
   const handleStartRender = async (jobName: string) => {
     if (!backendOnline) {
-      showToast("Start the FastAPI backend (start_windows.bat) to queue renders.");
+      const now = new Date().toISOString();
+      const jobId = `staged-${Date.now()}`;
+      const sceneName = activeProject?.scene_filename || activeModelName || "scene.blend";
+      const isColab = computeMode === "colab";
+      const cli = isColab
+        ? `colab new --gpu T4\nblender --background ${sceneName} --cycles-device ${settings.device} --render-output ./renders/${jobName.replace(/\s+/g, "_")}.png`
+        : `blender --background ${sceneName} --render-output ./renders/${jobName.replace(/\s+/g, "_")}.png`;
+      const stagedJob: RenderJobItem = {
+        id: jobId,
+        project_id: activeProject?.id || null,
+        job_name: jobName,
+        scene_filename: sceneName,
+        source_software: settings.source_software,
+        compute_mode: computeMode,
+        engine: settings.engine,
+        device: settings.device,
+        denoiser: settings.denoiser,
+        use_denoiser: settings.use_denoiser,
+        width: settings.width,
+        height: settings.height,
+        samples: settings.samples,
+        frame_start: settings.frame_start,
+        frame_end: settings.frame_end,
+        current_frame: settings.frame_start,
+        output_format: settings.output_format,
+        status: "completed",
+        progress: 100,
+        eta_seconds: 0,
+        output_url: "",
+        preview_url: "",
+        remote_job_id: "",
+        command_preview: cli,
+        logs: `[Standalone Web Mode] Staged job '${jobName}' (${settings.width}x${settings.height}, ${settings.samples} spp, ${settings.use_denoiser ? settings.denoiser : "No Denoise"}).\nConnect Colab_Render_Node.ipynb or your local FastAPI tunnel in 'Colab Bridge' to execute real GPU path tracing.\n\nReady CLI Command:\n${cli}\n`,
+        error_message: "",
+        created_at: now,
+        updated_at: now,
+      };
+      setRenderJobs((prev) => [stagedJob, ...prev]);
+      setSelectedJobId(jobId);
+      setCenterMode("render");
+      showToast("Job staged! Open Colab Bridge to run on T4 GPU.");
       return;
     }
     try {
@@ -274,6 +357,12 @@ export default function StudioWorkspacePage() {
   };
 
   const handleGeneratePbr = async (form: FormData) => {
+    if (!backendOnline) {
+      const created = await generateBrowserPbrFromForm(form);
+      setTextures((prev) => [created, ...prev]);
+      showToast(`Generated browser PBR maps for ${created.name}`);
+      return created;
+    }
     const created = await studioApi.generatePbrTexture(form);
     setTextures((prev) => [created, ...prev]);
     showToast(`Generated PBR maps for ${created.name}`);
@@ -282,7 +371,12 @@ export default function StudioWorkspacePage() {
 
   const handleCreateProcedural = async (style: string, name: string) => {
     if (!backendOnline) {
-      showToast("Start FastAPI backend to generate OpenCV procedural PBR textures.");
+      const created = generateBrowserProceduralTexture(style, name);
+      setTextures((prev) => [created, ...prev]);
+      setActiveTexture(created);
+      setShading("pbr");
+      setCenterMode("viewport");
+      showToast(`Applied ${created.name} in viewport`);
       return;
     }
     const form = new FormData();
@@ -302,8 +396,12 @@ export default function StudioWorkspacePage() {
 
   const handleRunAssistant = async (prompt: string) => {
     if (!backendOnline) {
-      showToast("Start FastAPI backend to run the studio command parser.");
-      return null;
+      return runBrowserAssistant(
+        prompt,
+        settings.source_software,
+        computeMode,
+        activeProject?.scene_filename || "scene.blend"
+      );
     }
     return studioApi.assistantCommand({
       prompt,

@@ -77,10 +77,10 @@ export function TopBar({
               <span
                 className={cn(
                   "inline-block w-1.5 h-1.5 rounded-full",
-                  backendOnline ? "bg-emerald-400" : "bg-amber-400"
+                  backendOnline ? "bg-emerald-400" : "bg-[#2DD4BF]"
                 )}
               />
-              {backendOnline ? "Local API Connected" : "Preview Mode (Start FastAPI)"}
+              {backendOnline ? "Local API Connected" : "Standalone Web • Free"}
             </div>
           </div>
         </div>
