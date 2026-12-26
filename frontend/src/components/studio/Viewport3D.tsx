@@ -15,6 +15,8 @@ interface Viewport3DProps {
   modelUrl: string | null;
   modelName: string;
   modelFormat: string;
+  activeProjectName?: string;
+  activeProjectFormat?: string;
   activeTexture: TextureSetItem | null;
   tilingRepeat: number;
   onChangeTilingRepeat: (v: number) => void;
@@ -88,6 +90,11 @@ function applyMaterialMode(
     obj.castShadow = true;
     obj.receiveShadow = true;
 
+    // Preserve original imported material so switching back to PBR restores colors/textures
+    if (!obj.userData.__origMaterial) {
+      obj.userData.__origMaterial = obj.material;
+    }
+
     if (shading === "wireframe") {
       obj.material = new THREE.MeshStandardMaterial({
         color: "#60A5FA",
@@ -115,6 +122,8 @@ function applyMaterialMode(
         roughness: pbrMaps.roughnessMap ? 1.0 : 0.65,
         metalness: 0.08,
       });
+    } else if (obj.userData.__origMaterial) {
+      obj.material = obj.userData.__origMaterial;
     }
   });
 }
@@ -124,20 +133,25 @@ function ImportedModel({
   format,
   shading,
   pbrMaps,
+  onStatus,
 }: {
   url: string;
   format: string;
   shading: ViewportShading;
   pbrMaps: ReturnType<typeof usePbrTextures>;
+  onStatus: (status: "loading" | "ready" | "error", msg?: string) => void;
 }) {
   const [object, setObject] = useState<THREE.Object3D | null>(null);
 
   useEffect(() => {
     let active = true;
     const ext = format.toLowerCase().replace(".", "");
+    setObject(null);
+    onStatus("loading");
 
     const normalizeAndSet = (obj: THREE.Object3D) => {
       if (!active) return;
+      obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
@@ -145,20 +159,33 @@ function ImportedModel({
       const scale = 3.8 / maxDim;
       obj.scale.setScalar(scale);
       obj.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      applyMaterialMode(obj, shading, pbrMaps);
       setObject(obj);
+      onStatus("ready");
     };
 
-    if (ext === "obj") {
-      new OBJLoader().load(url, normalizeAndSet);
-    } else if (ext === "fbx") {
-      new FBXLoader().load(url, normalizeAndSet);
-    } else {
-      new GLTFLoader().load(url, (gltf) => normalizeAndSet(gltf.scene));
+    const handleError = (err: unknown) => {
+      if (!active) return;
+      console.error("[Viewport3D] Load error:", err);
+      onStatus("error", `Could not parse .${ext.toUpperCase()} mesh in browser.`);
+    };
+
+    try {
+      if (ext === "obj") {
+        new OBJLoader().load(url, normalizeAndSet, undefined, handleError);
+      } else if (ext === "fbx") {
+        new FBXLoader().load(url, normalizeAndSet, undefined, handleError);
+      } else {
+        new GLTFLoader().load(url, (gltf) => normalizeAndSet(gltf.scene), undefined, handleError);
+      }
+    } catch (err) {
+      handleError(err);
     }
 
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, format]);
 
   useEffect(() => {
@@ -323,6 +350,8 @@ export function Viewport3D({
   modelUrl,
   modelName,
   modelFormat,
+  activeProjectName,
+  activeProjectFormat,
   activeTexture,
   tilingRepeat,
   onChangeTilingRepeat,
@@ -335,9 +364,23 @@ export function Viewport3D({
   const [dragging, setDragging] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
+  const [modelStatus, setModelStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [modelError, setModelError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const pbrMaps = usePbrTextures(activeTexture, tilingRepeat);
+
+  useEffect(() => {
+    if (!modelUrl) {
+      setModelStatus("idle");
+      setModelError("");
+    }
+  }, [modelUrl]);
+
+  const isSourceOnlyProject =
+    !modelUrl &&
+    activeProjectFormat &&
+    ["blend", "skp", "max", "vrscene"].includes(activeProjectFormat.toLowerCase());
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -451,7 +494,16 @@ export function Viewport3D({
 
         <Suspense fallback={null}>
           {modelUrl ? (
-            <ImportedModel url={modelUrl} format={modelFormat} shading={shading} pbrMaps={pbrMaps} />
+            <ImportedModel
+              url={modelUrl}
+              format={modelFormat}
+              shading={shading}
+              pbrMaps={pbrMaps}
+              onStatus={(status, msg) => {
+                setModelStatus(status);
+                setModelError(msg || "");
+              }}
+            />
           ) : (
             <ArchitecturalShowcase shading={shading} pbrMaps={pbrMaps} />
           )}
@@ -474,6 +526,25 @@ export function Viewport3D({
         <ContactShadows position={[0, 0.005, 0]} opacity={0.48} scale={14} blur={2.4} far={5} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.06} maxPolarAngle={Math.PI * 0.49} target={[0, 1.1, 0]} />
       </Canvas>
+
+      {/* Loading / Error / Source-Scene Status Banners */}
+      {modelStatus === "loading" && (
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2.5 rounded-xl glass-panel border border-[#4DA3FF]/35 text-xs text-slate-200 font-mono">
+          Loading {modelName}...
+        </div>
+      )}
+      {modelStatus === "error" && (
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 max-w-xs p-4 rounded-xl glass-panel border border-red-500/40 text-center space-y-2">
+          <div className="text-xs font-semibold text-red-300">Mesh Preview Failed</div>
+          <div className="text-[11px] text-slate-300">{modelError}</div>
+          <div className="text-[10px] text-slate-400">Tip: Re-export as uncompressed `.glb` or `.obj`.</div>
+        </div>
+      )}
+      {isSourceOnlyProject && (
+        <div className="absolute bottom-14 left-3 right-3 sm:right-auto sm:max-w-sm z-20 px-3 py-2 rounded-xl bg-amber-500/[0.12] backdrop-blur-md border border-amber-500/35 text-[10.5px] text-amber-100 leading-relaxed pointer-events-auto">
+          <strong className="text-amber-300">{activeProjectName}</strong> (`.{activeProjectFormat?.toUpperCase()}`) selected as active project. Browsers preview <strong>.GLB / .GLTF / .OBJ / .FBX</strong> — click <strong>Load Mesh</strong> to view its exported 3D geometry here, or send it to <strong>Colab T4 GPU</strong>.
+        </div>
+      )}
 
       {/* Bottom Floating HUD: Active Scene + Texture Tiling */}
       <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2 z-20 pointer-events-none">

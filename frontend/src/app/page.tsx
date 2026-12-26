@@ -237,22 +237,60 @@ export default function StudioWorkspacePage() {
       setActiveModelName(p.scene_filename || p.name);
       setActiveModelFormat(p.file_format);
       setCenterMode("viewport");
+    } else {
+      setActiveModelUrl(null);
+      setActiveModelName(p.scene_filename || p.name);
+      setActiveModelFormat(p.file_format);
     }
     showToast(`Active project: ${p.name}`);
   };
 
   const handleUploadProjectFile = async (file: File) => {
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const inferredSoftware: SoftwareType =
+      ext === "skp"
+        ? "sketchup"
+        : ext === "max"
+        ? "3dsmax"
+        : ext === "vrscene"
+        ? "vray"
+        : "blender";
+    const isWebMesh = ["glb", "gltf", "obj", "fbx"].includes(ext);
+
     if (!backendOnline) {
-      // Allow instant local browser preview for 3D meshes even if FastAPI is stopped
-      const ext = file.name.split(".").pop()?.toLowerCase() || "";
-      if (["glb", "gltf", "obj", "fbx"].includes(ext)) {
-        setActiveModelUrl(URL.createObjectURL(file));
+      const now = new Date().toISOString();
+      const localUrl = isWebMesh ? URL.createObjectURL(file) : "";
+      const projectItem: ProjectItem = {
+        id: `local-proj-${Date.now()}`,
+        name: file.name.replace(/\.[^.]+$/, ""),
+        description: isWebMesh
+          ? `Imported locally in browser (.${ext.toUpperCase()})`
+          : `Source project selected (.${ext.toUpperCase()}). Export .glb/.obj for 3D browser preview or offload to Colab T4.`,
+        software: inferredSoftware,
+        scene_filename: file.name,
+        preview_url: localUrl,
+        file_format: ext || "glb",
+        file_size_bytes: file.size,
+        poly_count: 0,
+        tags: isWebMesh ? "imported,local" : `imported,${inferredSoftware}`,
+        created_at: now,
+        updated_at: now,
+      };
+      setProjects((prev) => [projectItem, ...prev]);
+      setActiveProject(projectItem);
+      setSettings((s) => ({ ...s, source_software: inferredSoftware }));
+      if (isWebMesh && localUrl) {
+        setActiveModelUrl(localUrl);
         setActiveModelName(file.name);
         setActiveModelFormat(ext);
         setCenterMode("viewport");
-        showToast(`Loaded ${file.name} locally in viewport`);
+        showToast(`Imported & loaded ${file.name} in 3D Viewport`);
       } else {
-        showToast("Start FastAPI backend to save .blend/.skp/.max/.vrscene projects.");
+        setActiveModelUrl(null);
+        setActiveModelName(file.name);
+        setActiveModelFormat(ext);
+        setCenterMode("viewport");
+        showToast(`Added ${file.name}. Export .glb/.obj for browser 3D preview.`);
       }
       return;
     }
@@ -271,11 +309,29 @@ export default function StudioWorkspacePage() {
 
   const handleUploadAssetFile = async (file: File) => {
     const ext = file.name.split(".").pop()?.toLowerCase() || "glb";
+    if (!["glb", "gltf", "obj", "fbx"].includes(ext)) {
+      return handleUploadProjectFile(file);
+    }
     if (!backendOnline) {
-      setActiveModelUrl(URL.createObjectURL(file));
+      const blobUrl = URL.createObjectURL(file);
+      const assetItem: AssetItem = {
+        id: `local-asset-${Date.now()}`,
+        name: file.name.replace(/\.[^.]+$/, ""),
+        category: "imported",
+        source_software: "blender",
+        filename: file.name,
+        file_format: ext,
+        file_size_bytes: file.size,
+        url: blobUrl,
+        poly_count: 0,
+        created_at: new Date().toISOString(),
+      };
+      setAssets((prev) => [assetItem, ...prev]);
+      setActiveModelUrl(blobUrl);
       setActiveModelName(file.name);
       setActiveModelFormat(ext);
-      showToast(`Loaded ${file.name} directly in viewport`);
+      setCenterMode("viewport");
+      showToast(`Loaded ${file.name} directly in 3D Viewport`);
       return;
     }
     const form = new FormData();
@@ -463,7 +519,9 @@ export default function StudioWorkspacePage() {
             onSelectProject={handleSelectProject}
             onUploadProjectFile={handleUploadProjectFile}
             onDeleteProject={async (id) => {
-              await studioApi.deleteProject(id);
+              if (backendOnline && !id.startsWith("local-") && !id.startsWith("demo-")) {
+                await studioApi.deleteProject(id);
+              }
               setProjects((prev) => prev.filter((p) => p.id !== id));
               if (activeProject?.id === id) setActiveProject(null);
             }}
@@ -476,7 +534,9 @@ export default function StudioWorkspacePage() {
             }}
             onUploadAssetFile={handleUploadAssetFile}
             onDeleteAsset={async (id) => {
-              await studioApi.deleteAsset(id);
+              if (backendOnline && !id.startsWith("local-")) {
+                await studioApi.deleteAsset(id);
+              }
               setAssets((prev) => prev.filter((a) => a.id !== id));
             }}
             onApplyTexture={(t) => {
@@ -488,7 +548,9 @@ export default function StudioWorkspacePage() {
               }
             }}
             onDeleteTexture={async (id) => {
-              await studioApi.deleteTexture(id);
+              if (backendOnline && !id.startsWith("local-") && !id.startsWith("browser-")) {
+                await studioApi.deleteTexture(id);
+              }
               setTextures((prev) => prev.filter((t) => t.id !== id));
               if (activeTexture?.id === id) setActiveTexture(null);
             }}
@@ -545,6 +607,8 @@ export default function StudioWorkspacePage() {
                 modelUrl={activeModelUrl}
                 modelName={activeModelName}
                 modelFormat={activeModelFormat}
+                activeProjectName={activeProject?.name}
+                activeProjectFormat={activeProject?.file_format}
                 activeTexture={activeTexture}
                 tilingRepeat={tilingRepeat}
                 onChangeTilingRepeat={setTilingRepeat}
